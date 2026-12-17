@@ -367,6 +367,47 @@
             color: var(--haze);
         }
 
+        /* ---------- Live feed (Supabase Realtime) ---------- */
+        .live { margin-top: 48px; }
+
+        .live h2 {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin: 0 0 14px;
+            font-family: var(--display);
+            font-weight: 700;
+            font-size: 1.6rem;
+            text-transform: uppercase;
+            letter-spacing: 0.02em;
+        }
+
+        .live-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--vip);
+            box-shadow: 0 0 0 4px rgba(224, 51, 126, 0.25);
+        }
+
+        .live-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+
+        .live-empty { color: var(--haze); font-family: var(--mono); font-size: 13px; }
+
+        .live-item {
+            display: grid;
+            grid-template-columns: 6px 1fr auto auto;
+            align-items: center;
+            gap: 14px;
+            padding: 12px 16px;
+            border: 1px solid rgba(154, 157, 214, 0.22);
+            border-radius: 10px;
+        }
+
+        .live-band { align-self: stretch; border-radius: 3px; background: var(--band); }
+        .live-what { font-weight: 500; }
+        .live-seat, .live-item time { font-family: var(--mono); font-size: 13px; color: var(--haze); }
+
         @media (max-width: 900px) {
             .ticket { grid-template-columns: 1fr; }
             .stub { border-left: 0; border-top: 2px dashed var(--paper-line); }
@@ -382,7 +423,14 @@
             .submit { width: 100%; justify-content: center; }
         }
 
+        @media (max-width: 600px) {
+            .live-item { grid-template-columns: 6px 1fr auto; }
+            .live-seat { grid-column: 2; grid-row: 2; }
+        }
+
         @media (prefers-reduced-motion: no-preference) {
+            .live-dot { animation: pulse 1.6s ease-in-out infinite; }
+            .live-new { animation: arrive 0.5s ease-out both; }
             .rings { animation: ripple 2.4s ease-out both; }
             .echo span { animation: echo-in 0.7s ease-out both; }
             .echo span:nth-child(2) { animation-delay: 0.15s; }
@@ -391,6 +439,8 @@
         }
 
         @keyframes ripple { from { opacity: 0; transform: translate(-38%, -42%) scale(0.85); } }
+        @keyframes pulse { 50% { box-shadow: 0 0 0 8px rgba(224, 51, 126, 0); } }
+        @keyframes arrive { from { opacity: 0; transform: translateY(-8px); background: rgba(240, 177, 52, 0.2); } }
         @keyframes echo-in { from { opacity: 0; transform: translateX(-0.3em); } }
 
         @media (prefers-reduced-motion: reduce) {
@@ -424,6 +474,13 @@
                     <div class="notice notice-success" role="status">
                         <strong>Tiket berhasil dipesan</strong>
                         <p>{{ session('success') }} Cek email kamu untuk e-tiketnya.</p>
+                    </div>
+                @endif
+
+                @if (session('error'))
+                    <div class="notice notice-error" role="alert">
+                        <strong>Pemesanan belum tersimpan</strong>
+                        <p>{{ session('error') }}</p>
                     </div>
                 @endif
 
@@ -525,6 +582,13 @@
             </aside>
         </form>
         <p class="footnote">Harga sudah termasuk pajak. Biaya layanan Rp {{ number_format($serviceFee, 0, ',', '.') }} per tiket.</p>
+
+        <section class="live" aria-labelledby="live-title">
+            <h2 id="live-title"><span class="live-dot" aria-hidden="true"></span>Baru saja dipesan</h2>
+            <ul class="live-list" id="live-list" aria-live="polite">
+                <li class="live-empty">Belum ada pemesanan. Jadilah yang pertama.</li>
+            </ul>
+        </section>
     </main>
 
     <script>
@@ -589,6 +653,53 @@
 
             syncSeats(form.querySelector('input[name="ticket_type"]:checked').dataset.tier);
             render();
+        })();
+    </script>
+
+    {{-- Supabase Realtime (Week 11): show bookings the moment anyone makes one. --}}
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"
+            integrity="sha384-GFr3yTh5lJznCbZfpTtXnwboFsxqtTQoeTZCRHhE0579KrRmlCzen5AA8ohaB5ug" crossorigin="anonymous"></script>
+    <script>
+        (() => {
+            const url = @json(config('services.supabase.url'));
+            const key = @json(config('services.supabase.key'));
+            if (!url || !key || !window.supabase) return;
+
+            const supabase = window.supabase.createClient(url, key, { realtime: { params: { eventsPerSecond: 10 } } });
+            const list = document.getElementById('live-list');
+            const tierColor = { 'VIP Lounge': 'vip', 'Gold Zone': 'gold', 'Regular Seat': 'reg' };
+            const shown = new Set();
+
+            const addBooking = (row, isNew) => {
+                if (shown.has(row.id)) return;
+                shown.add(row.id);
+                list.querySelector('.live-empty')?.remove();
+
+                const item = document.createElement('li');
+                item.className = 'live-item' + (isNew ? ' live-new' : '');
+                item.style.setProperty('--band', `var(--${tierColor[row.ticket_type] ?? 'reg'})`);
+                item.innerHTML = '<span class="live-band"></span><span class="live-what"></span><span class="live-seat"></span><time></time>';
+                item.querySelector('.live-what').textContent = `${row.quantity}× ${row.ticket_type}`;
+                item.querySelector('.live-seat').textContent = row.seat;
+                const time = item.querySelector('time');
+                time.dateTime = row.created_at;
+                time.textContent = new Date(row.created_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+
+                list.prepend(item);
+                while (list.children.length > 6) list.lastElementChild.remove();
+            };
+
+            // Only non-personal columns: the database refuses name, email and phone to this key.
+            supabase.from('registrations')
+                .select('id, ticket_type, quantity, seat, created_at')
+                .order('created_at', { ascending: false })
+                .limit(6)
+                .then(({ data }) => (data ?? []).reverse().forEach((row) => addBooking(row, false)));
+
+            supabase.channel('realtime-registrations')
+                .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'registrations' },
+                    (payload) => addBooking(payload.new, true))
+                .subscribe();
         })();
     </script>
 </body>

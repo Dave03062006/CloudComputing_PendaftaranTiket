@@ -134,7 +134,8 @@ jobs:
           set -e
           cd /home/ked-tiket1/htdocs/tiket1-repo/laravel
           git remote set-url origin https://github.com/Dave03062006/CloudComputing_PendaftaranTiket.git
-          git pull origin main
+          git fetch origin main
+          git reset --hard origin/main
           rm -rf vendor
           tar -xzf vendor.tar.gz
           rm -f vendor.tar.gz

@@ -473,7 +473,7 @@
                 @if (session('success'))
                     <div class="notice notice-success" role="status">
                         <strong>Tiket berhasil dipesan</strong>
-                        <p>{{ session('success') }} Cek email kamu untuk e-tiketnya.</p>
+                        <p>{{ session('success') }}</p>
                     </div>
                 @endif
 

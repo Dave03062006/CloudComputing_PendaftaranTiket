@@ -9,6 +9,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
+use Throwable;
 
 class RegistrationController extends Controller
 {
@@ -39,9 +40,17 @@ class RegistrationController extends Controller
 
         $registration = new Registration($validated);
 
-        Mail::to($registration->email)->send(new RegistrationEmail($registration));
+        // The booking is already saved, so a mail failure must not look like a failed booking (visitors would book twice).
+        try {
+            Mail::to($registration->email)->send(new RegistrationEmail($registration));
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return to_route('registrations.create')
+                ->with('success', 'Pendaftaran tiket berhasil disimpan, tetapi email konfirmasi gagal dikirim. Simpan halaman ini sebagai bukti, jangan pesan ulang.');
+        }
 
         return to_route('registrations.create')
-            ->with('success', 'Pendaftaran tiket berhasil disimpan.');
+            ->with('success', 'Pendaftaran tiket berhasil disimpan. Cek email kamu untuk e-tiketnya.');
     }
 }

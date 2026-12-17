@@ -7,6 +7,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
+use Symfony\Component\Mailer\Exception\TransportException;
 use Tests\TestCase;
 
 class ExampleTest extends TestCase
@@ -75,6 +76,25 @@ class ExampleTest extends TestCase
         $response->assertSessionHas('error');
         $response->assertSessionMissing('success');
         Mail::assertNothingSent();
+    }
+
+    public function test_booking_still_succeeds_when_the_email_cannot_be_sent(): void
+    {
+        Http::fake(['demo.supabase.co/*' => Http::response(null, 201)]);
+        Mail::shouldReceive('to')->andThrow(new TransportException('SMTP down'));
+
+        $response = $this->post(route('registrations.store'), [
+            'name' => 'Ayu Ramadhani',
+            'phone' => '081234567890',
+            'email' => 'ayu@email.com',
+            'ticket_type' => 'VIP Lounge',
+            'quantity' => 1,
+            'seat' => 'VIP · Baris A',
+        ]);
+
+        $response->assertRedirect(route('registrations.create'));
+        $response->assertSessionHas('success', fn (string $message): bool => str_contains($message, 'email konfirmasi gagal dikirim'));
+        Http::assertSentCount(1);
     }
 
     public function test_no_email_is_sent_when_supabase_is_unreachable(): void

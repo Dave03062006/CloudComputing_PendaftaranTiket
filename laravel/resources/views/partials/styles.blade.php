@@ -3,9 +3,12 @@
     <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;900&family=IBM+Plex+Mono:wght@400;500&family=Schibsted+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
     <style>
         :root {
-            --night: #161a4a;
+            /* Golden-ratio palette from the brand indigo (H235 S70): main, accent (H - 137.5deg), light, dark. */
+            --main: #353fb3;
+            --accent: #87f248;
+            --haze: #979bcf;
+            --night: #141844;
             --night-deep: #0e1135;
-            --haze: #9a9dd6;
             --paper: #f1eef8;
             --paper-line: #d9d3ea;
             --ink: #15122e;
@@ -257,14 +260,14 @@
             font: inherit;
             font-weight: 700;
             color: var(--paper);
-            background: var(--ink);
+            background: var(--main);
             border: 0;
             border-radius: 999px;
             cursor: pointer;
             transition: background 0.15s;
         }
 
-        .submit:hover { background: #2b2660; }
+        .submit:hover { background: var(--night); }
         .submit:focus-visible { outline: 3px solid var(--tier); outline-offset: 3px; }
 
         /* ---------- Stub ---------- */
@@ -371,8 +374,8 @@
             width: 10px;
             height: 10px;
             border-radius: 50%;
-            background: var(--vip);
-            box-shadow: 0 0 0 4px rgba(224, 51, 126, 0.25);
+            background: var(--accent);
+            box-shadow: 0 0 0 4px rgba(135, 242, 72, 0.25);
         }
 
         .live-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
@@ -424,7 +427,7 @@
         }
 
         @keyframes ripple { from { opacity: 0; transform: translate(-38%, -42%) scale(0.85); } }
-        @keyframes pulse { 50% { box-shadow: 0 0 0 8px rgba(224, 51, 126, 0); } }
+        @keyframes pulse { 50% { box-shadow: 0 0 0 8px rgba(135, 242, 72, 0); } }
         @keyframes arrive { from { opacity: 0; transform: translateY(-8px); background: rgba(240, 177, 52, 0.2); } }
         @keyframes echo-in { from { opacity: 0; transform: translateX(-0.3em); } }
 
@@ -432,6 +435,20 @@
             *, *::before, *::after { transition: none !important; animation: none !important; }
         }
         /* ---------- Account ---------- */
+        /* ---------- Stage spotlight: a soft beam follows the pointer over the hero ---------- */
+        .hero::before {
+            content: "";
+            position: absolute;
+            z-index: -1;
+            inset: 0 -40vw;
+            mask-image: linear-gradient(#000 55%, transparent);
+            -webkit-mask-image: linear-gradient(#000 55%, transparent);
+            background:
+                radial-gradient(260px circle at calc(40vw + var(--spot-x, 70%)) var(--spot-y, 35%), rgba(135, 242, 72, 0.16), transparent 70%),
+                radial-gradient(520px circle at calc(40vw + var(--spot-x, 70%)) var(--spot-y, 35%), rgba(53, 63, 179, 0.45), transparent 70%);
+            pointer-events: none;
+        }
+
         .account { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0 0 18px; font-family: var(--mono); font-size: 13px; color: var(--haze); }
         .account form { margin: 0; }
         .link-button { padding: 0; border: 0; background: none; color: var(--paper); font: inherit; text-decoration: underline; cursor: pointer; }
@@ -440,3 +457,19 @@
         .auth-switch { margin: 20px 0 0; color: var(--ink-soft); }
         .auth-switch a { color: var(--ink); font-weight: 700; }
     </style>
+    <script>
+        // Spotlight follows the pointer; reduced-motion and touch users keep the static beam.
+        if (matchMedia('(prefers-reduced-motion: no-preference) and (hover: hover)').matches) {
+            let frame = 0;
+            addEventListener('pointermove', (event) => {
+                cancelAnimationFrame(frame);
+                frame = requestAnimationFrame(() => {
+                    const hero = document.querySelector('.hero');
+                    if (!hero) return;
+                    const box = hero.getBoundingClientRect();
+                    hero.style.setProperty('--spot-x', `${event.clientX - box.left}px`);
+                    hero.style.setProperty('--spot-y', `${event.clientY - box.top}px`);
+                });
+            }, { passive: true });
+        }
+    </script>

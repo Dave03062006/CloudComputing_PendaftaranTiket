@@ -23,3 +23,12 @@ grant insert on public.registrations to anon;
 
 -- Realtime (Week 11): broadcast new bookings to subscribed pages.
 alter publication supabase_realtime add table public.registrations;
+
+-- Authentication (Week 11): only logged-in users may book, and each booking records who made it.
+-- Run this part once more if you already ran everything above.
+alter table public.registrations add column user_id uuid default auth.uid() references auth.users (id);
+drop policy "website can add bookings" on public.registrations;
+revoke insert on public.registrations from anon;
+create policy "logged-in users add their own bookings" on public.registrations
+  for insert to authenticated with check (user_id = auth.uid());
+grant insert on public.registrations to authenticated;

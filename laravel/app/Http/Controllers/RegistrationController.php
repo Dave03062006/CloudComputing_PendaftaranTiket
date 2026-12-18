@@ -28,7 +28,9 @@ class RegistrationController extends Controller
         ]);
 
         try {
+            // The user's token makes Supabase run the insert as that user, so RLS fills in user_id.
             Http::withHeaders(['apikey' => config('services.supabase.key')])
+                ->withToken($request->session()->get('supabase.access_token'))
                 ->post(config('services.supabase.url').'/rest/v1/registrations', $validated)
                 ->throw();
         } catch (HttpClientException $exception) {
